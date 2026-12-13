@@ -282,6 +282,11 @@ export function groupIssues<T extends Groupable & { doneAt?: number; updatedAt: 
 
 /** What a drop into another board column changes: its status, priority or group, or for labels the label it came from
  *  swapped for the column's (none for "No label": every label goes). `null`: nothing to change. */
+export function existingGroup<T extends { name: string }>(groups: T[], name: string): T | undefined {
+  const key = name.trim().toLowerCase();
+  return key ? groups.find((g) => g.name.toLowerCase() === key) : undefined;
+}
+
 export function dropFields(i: { labels: string[]; status: IssueStatus; group?: string; priority: number }, by: GroupBy, from: string, to: string): { status?: IssueStatus; priority?: number; group?: string | null; labels?: string[] } | null {
   if (from === to) return null;
   if (by === 'status') return { status: to as IssueStatus };
