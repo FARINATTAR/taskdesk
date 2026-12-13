@@ -82,15 +82,25 @@ test('restore: the preview and the side pane as they were open, details from the
 });
 
 test('storage: broken data is dropped, duplicates and unknown tabs go, the newest tasks stay', () => {
-  assert.deepEqual(readAll(null), {});
-  assert.deepEqual(readAll('not json'), {});
-  assert.deepEqual(readAll('[1]'), {});
+  assert.deepEqual([...readAll(null)], []);
+  assert.deepEqual([...readAll('not json')], []);
+  assert.deepEqual([...readAll('[1]')], []);
   const got = readAll(JSON.stringify({ a: { tabs: ['preview', 'preview', 'nope', 'file:', 'file:x'], active: 'nope' }, b: { tabs: [], open: true }, c: 5, d: { tabs: ['files'], active: 'files', open: false } }));
-  assert.deepEqual(got, { a: { tabs: ['preview', 'files'], active: 'files', open: true }, b: { tabs: [], active: null, open: true }, d: { tabs: ['files'], active: 'files', open: false } });
-  let many: Record<string, PanelTabs> = {};
+  assert.deepEqual(Object.fromEntries(got), { a: { tabs: ['preview', 'files'], active: 'files', open: true }, b: { tabs: [], active: null, open: true }, d: { tabs: ['files'], active: 'files', open: false } });
+  let many = new Map<string, PanelTabs>();
   for (let i = 0; i < 5; i++) many = setOne(many, `t${i}`, openTab(CLOSED, 'preview'));
   many = setOne(many, 't0', openTab(CLOSED, 'files'));
-  assert.deepEqual(Object.keys(readAll(writeAll(many, 3))), ['t3', 't4', 't0']);
+  assert.deepEqual([...readAll(writeAll(many, 3)).keys()], ['t3', 't4', 't0']);
+
+  // All-digit task IDs must keep insertion order and not be evicted first as array-index keys.
+  let digits = new Map<string, PanelTabs>();
+  digits = setOne(digits, '12345678', openTab(CLOSED, 'terminal'));
+  for (let i = 0; i < 300; i++) digits = setOne(digits, 'a' + i.toString(16).padStart(7, '0'), openTab(CLOSED, 'preview'));
+  digits = setOne(digits, '12345678', openTab(CLOSED, 'files'));
+  const reloaded = readAll(writeAll(digits));
+  assert.equal([...reloaded.keys()].at(-1), '12345678');
+  assert.equal(reloaded.has('12345678'), true);
+  assert.equal(reloaded.has('a0000000'), false);
 });
 
 test('keep only: tools that cannot show go; with none left the panel closes, so + shows the launcher', () => {
